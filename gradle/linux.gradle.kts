@@ -82,7 +82,7 @@ tasks.register("packageLinuxAppImage") {
             "    rm -f \"${d}LOCAL_JAR\"\n" +
             "    cp \"${d}BUNDLED_JAR\" \"${d}LOCAL_JAR\" 2>>\"${d}LAUNCH_LOG\" || echo \"[AppRun] JAR copy failed\" >>\"${d}LAUNCH_LOG\"\n" +
             "fi\n" +
-            "exec \"${d}HERE/usr/lib/servermaster/jre/bin/java\" -Dprism.order=sw -jar \"${d}LOCAL_JAR\" \"${d}@\" 2>>\"${d}LAUNCH_LOG\"\n"
+            "exec \"${d}HERE/usr/lib/servermaster/jre/bin/java\" -jar \"${d}LOCAL_JAR\" \"${d}@\" 2>>\"${d}LAUNCH_LOG\"\n"
         )
         java.nio.file.Files.setPosixFilePermissions(
             appRun.toPath(),
@@ -146,7 +146,7 @@ tasks.register("packageLinuxDeb") {
             "if [ ! -f \"${d}LOCAL_JAR\" ]; then\n" +
             "    cp /usr/share/servermaster/ServerMaster.jar \"${d}LOCAL_JAR\" 2>>\"${d}LAUNCH_LOG\" || echo \"[launcher] JAR copy failed\" >>\"${d}LAUNCH_LOG\"\n" +
             "fi\n" +
-            "exec /usr/share/servermaster/jre/bin/java -Dprism.order=sw -jar \"${d}LOCAL_JAR\" \"${d}@\" 2>>\"${d}LAUNCH_LOG\"\n"
+            "exec /usr/share/servermaster/jre/bin/java -jar \"${d}LOCAL_JAR\" \"${d}@\" 2>>\"${d}LAUNCH_LOG\"\n"
         )
         java.nio.file.Files.setPosixFilePermissions(launcher.toPath(), posix755)
 
