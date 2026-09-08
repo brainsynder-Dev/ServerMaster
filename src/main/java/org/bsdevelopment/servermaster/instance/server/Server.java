@@ -20,6 +20,9 @@ import java.util.Properties;
 import java.util.logging.Level;
 
 public class Server {
+    private static final String FLAT_LEVEL_TYPE = "flat";
+    private static final String DEFAULT_LEVEL_TYPE = "default";
+
     @Getter private final String name;
     private final String serverType;
     private final String serverVersion;
@@ -50,7 +53,7 @@ public class Server {
             throw new IOException("Missing runtime jar: " + runtimeJar + " (expected instanceCatalog.copyToRuntimeJar(...) to run first)");
         }
 
-        disableNether(serverRoot);
+        applyServerProperties(serverRoot, config.flatWorld());
 
         List<String> options = getJavaOptions(config, runtimeJar);
 
@@ -66,11 +69,13 @@ public class Server {
     }
 
     /**
-     * Sets {@code allow-nether=false} in server.properties.
-     * Minecraft has no equivalent config-level switch for the nether (unlike the End),
-     * so this is the only reliable way to prevent the nether from loading.
+     * Sets {@code allow-nether=false} and the world generator in server.properties.
+     * Minecraft has no config-level switch for the nether (unlike the End), so
+     * allow-nether is the only reliable way to prevent the nether from loading.
+     * {@code level-type} only takes effect while a world is being generated, which is
+     * why flat worlds are stored as their own world instance.
      */
-    private void disableNether(Path serverRoot) {
+    private void applyServerProperties(Path serverRoot, boolean flatWorld) {
         Properties prop = new Properties();
         File serverProp = serverRoot.resolve("server.properties").toFile();
 
@@ -83,6 +88,9 @@ public class Server {
 
             prop.setProperty("allow-nether", "false");
             LogViewer.system("Disabling nether (allow-nether=false)");
+
+            prop.setProperty("level-type", flatWorld ? FLAT_LEVEL_TYPE : DEFAULT_LEVEL_TYPE);
+            LogViewer.system("World generator: " + (flatWorld ? "super flat" : "default"));
 
             try (FileOutputStream fos = new FileOutputStream(serverProp)) {
                 prop.store(fos, null);

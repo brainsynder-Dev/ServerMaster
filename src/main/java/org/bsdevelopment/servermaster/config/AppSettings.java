@@ -22,6 +22,7 @@ public class AppSettings {
 
     private boolean forceStopDefault = false;
     private boolean quickRestartDefault = false;
+    private boolean flatWorldEnabled = false;
 
     private boolean developerMode = false;
     private boolean mavenDeployEnabled = false;

@@ -9,6 +9,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -34,6 +35,7 @@ public final class ServerSelectionPane extends VBox {
     private final ComboBox<String> type;
     private final ComboBox<String> version;
     private final ComboBox<String> build;
+    private final CheckBox flatWorld;
     private final Button start;
 
     private final ServerSelection selection;
@@ -60,6 +62,10 @@ public final class ServerSelectionPane extends VBox {
         build = blankCombo("Server Build");
         build.setVisible(false);
 
+        flatWorld = new CheckBox("Super Flat World");
+        flatWorld.setSelected(SettingsService.get().isFlatWorldEnabled());
+        flatWorld.setMaxWidth(Double.MAX_VALUE);
+
         start = new Button("START SERVER");
         start.getStyleClass().addAll(Styles.ACCENT, "hero-button");
         start.setMaxWidth(Double.MAX_VALUE);
@@ -69,6 +75,12 @@ public final class ServerSelectionPane extends VBox {
         version.disableProperty().bind(Bindings.or(serverRunning.or(locked), versionEnabled.not()));
         build.disableProperty().bind(Bindings.or(serverRunning.or(locked), buildEnabled.not()));
         start.disableProperty().bind(Bindings.or(serverRunning.or(locked), startEnabled.not()));
+        flatWorld.disableProperty().bind(serverRunning.or(locked));
+
+        flatWorld.selectedProperty().addListener((obs, o, selected) -> {
+            SettingsService.get().setFlatWorldEnabled(selected);
+            SettingsService.save();
+        });
 
         // Refresh lists when the user OPENS the dropdown
         type.setOnShowing(e -> refreshTypes());
@@ -153,7 +165,7 @@ public final class ServerSelectionPane extends VBox {
                 }, type.valueProperty(), version.valueProperty())));
         regenerate.setOnAction(actionEvent -> confirmRegenerate());
 
-        getChildren().addAll(type, version, build, start, regenerate);
+        getChildren().addAll(type, version, build, flatWorld, start, regenerate);
         VBox.setVgrow(start, Priority.NEVER);
 
         updateSummary();
@@ -166,14 +178,17 @@ public final class ServerSelectionPane extends VBox {
         if (selectedType == null || selectedType.isBlank() || selectedVersion == null || selectedVersion.isBlank()) return;
 
         Stage owner = getScene() != null && getScene().getWindow() instanceof Stage s ? s : null;
+        boolean flatSelected = flatWorld.isSelected();
+        String worldLabel = selectedType + " " + selectedVersion + (flatSelected ? " (super flat)" : "");
+
         new ConfirmDialog(owner,
                 "Regenerate World",
-                "This permanently deletes the saved world for " + selectedType + " " + selectedVersion
+                "This permanently deletes the saved world for " + worldLabel
                         + ". A brand-new world is generated the next time you start it. This cannot be undone.",
                 "DELETE & REGENERATE",
                 () -> {
                     try {
-                        WorldInstanceManager.regenerateWorld(Constants.WORKING_PATH, selectedType, selectedVersion);
+                        WorldInstanceManager.regenerateWorld(Constants.WORKING_PATH, selectedType, selectedVersion, flatSelected);
                     } catch (IOException ex) {
                         LogViewer.system("Failed to regenerate world: " + ex.getMessage());
                     }
@@ -204,6 +219,7 @@ public final class ServerSelectionPane extends VBox {
                 settings.getMemory(),
                 settings.getPort(),
                 true,
+                flatWorld.isSelected(),
                 List.of()
         );
 

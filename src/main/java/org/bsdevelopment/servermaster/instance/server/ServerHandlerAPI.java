@@ -27,7 +27,7 @@ public final class ServerHandlerAPI {
             ServerMasterApp.instanceCatalog.copyToRuntimeJar(serverType, version, buildNumber);
 
             Path serverRoot = ServerMasterApp.serverWrapper().serverRoot();
-            WorldInstanceManager.swapWorld(serverRoot, serverType, version);
+            WorldInstanceManager.swapWorld(serverRoot, serverType, version, config.flatWorld());
 
             server.start(config, output, onExit);
         } catch (IOException | RuntimeException e) {

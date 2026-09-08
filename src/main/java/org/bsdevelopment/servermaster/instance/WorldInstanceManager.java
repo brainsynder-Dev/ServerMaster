@@ -16,6 +16,7 @@ public final class WorldInstanceManager {
     public static final String WORLD_INFO_FILE = "world.info";
     private static final Version SPLIT_VERSION = Version.parse("26.1");
     private static final String[] DIMENSION_FOLDERS = {"world", "world_nether", "world_the_end"};
+    private static final String FLAT_SUFFIX = "_flat";
 
     /**
      * Returns the world_instances sub-folder name for the given server type + version.
@@ -23,13 +24,17 @@ public final class WorldInstanceManager {
      *   <li>Below 26.1 : {@code World_{version}}               (format is shared)</li>
      *   <li>26.1+       : {@code World_{serverType}_{version}} (formats diverge)</li>
      * </ul>
+     * Super flat worlds get a {@code _flat} suffix so they are kept separately from the
+     * default-generated world of the same server type + version.
      */
-    public static String instanceFolderName(String serverType, String version) {
+    public static String instanceFolderName(String serverType, String version, boolean flatWorld) {
+        String suffix = flatWorld ? FLAT_SUFFIX : "";
+
         Version v = Version.parse(version);
         if (v.compareTo(SPLIT_VERSION) >= 0) {
-            return "World_" + serverType + "_" + version;
+            return "World_" + serverType + "_" + version + suffix;
         }
-        return "World_" + version;
+        return "World_" + version + suffix;
     }
 
     /**
@@ -57,7 +62,7 @@ public final class WorldInstanceManager {
      * (set separately in Server). This method still saves/restores {@code world_nether}
      * so that a world retains its nether data if the setting is ever changed.
      */
-    public static void swapWorld(Path serverRoot, String serverType, String version) throws IOException {
+    public static void swapWorld(Path serverRoot, String serverType, String version, boolean flatWorld) throws IOException {
         Path worldInstancesDir = serverRoot.resolve("world_instances");
         Path activeWorld = serverRoot.resolve("world");
 
@@ -85,7 +90,7 @@ public final class WorldInstanceManager {
         }
 
         // --- 2. Restore or create new world ---
-        String newInstanceName = instanceFolderName(serverType, version);
+        String newInstanceName = instanceFolderName(serverType, version, flatWorld);
         Path newInstanceDir = worldInstancesDir.resolve(newInstanceName);
 
         if (Files.isDirectory(newInstanceDir)) {
@@ -113,8 +118,8 @@ public final class WorldInstanceManager {
      * {@code world_instances/{name}} folder, and — if that instance is the one currently
      * active in {@code serverRoot} — also clears the live {@code world*} dimension folders.
      */
-    public static void regenerateWorld(Path serverRoot, String serverType, String version) throws IOException {
-        String targetName = instanceFolderName(serverType, version);
+    public static void regenerateWorld(Path serverRoot, String serverType, String version, boolean flatWorld) throws IOException {
+        String targetName = instanceFolderName(serverType, version, flatWorld);
 
         Path savedInstance = serverRoot.resolve("world_instances").resolve(targetName);
         if (Files.isDirectory(savedInstance)) {

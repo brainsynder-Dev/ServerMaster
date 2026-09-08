@@ -28,6 +28,7 @@ public final class SettingsService {
                 setDefault("check-for-updates", true);
                 setDefault("force-stop-default", false);
                 setDefault("quick-restart-default", false);
+                setDefault("flat-world-enabled", false);
 
                 setDefault("developer-mode", false);
                 setDefault("maven-deploy-enabled", false);
@@ -55,6 +56,7 @@ public final class SettingsService {
         settings.setCheckForUpdates(file.getBoolean("check-for-updates", true));
         settings.setForceStopDefault(file.getBoolean("force-stop-default", false));
         settings.setQuickRestartDefault(file.getBoolean("quick-restart-default", false));
+        settings.setFlatWorldEnabled(file.getBoolean("flat-world-enabled", false));
 
         settings.setDeveloperMode(file.getBoolean("developer-mode", false));
         settings.setMavenDeployEnabled(file.getBoolean("maven-deploy-enabled", false));
@@ -85,6 +87,7 @@ public final class SettingsService {
         file.set("check-for-updates", settings.isCheckForUpdates());
         file.set("force-stop-default", settings.isForceStopDefault());
         file.set("quick-restart-default", settings.isQuickRestartDefault());
+        file.set("flat-world-enabled", settings.isFlatWorldEnabled());
         file.set("java-path", settings.getJavaPath() != null ? settings.getJavaPath().toString() : resolveDefaultJavaPath());
 
         file.set("developer-mode", settings.isDeveloperMode());
