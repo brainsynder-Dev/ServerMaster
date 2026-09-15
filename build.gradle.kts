@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "org.bsdevelopment.servermaster"
-version = "1.9.0"
+version = "1.9.1"
 
 repositories {
     mavenCentral()
