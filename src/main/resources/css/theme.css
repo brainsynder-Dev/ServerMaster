@@ -145,7 +145,13 @@
 /* Connected command field + send button (AtlantaFX InputGroup) —
    flatten the touching inner corners so they read as one control. */
 .input-group > .text-field,
-.input-group > .text-input {
+.input-group > .text-input,
+.input-group > .combo-box {
+    -fx-background-radius: 9 0 0 9;
+    -fx-border-radius: 9 0 0 9;
+}
+
+.input-group > .combo-box > .text-field {
     -fx-background-radius: 9 0 0 9;
     -fx-border-radius: 9 0 0 9;
 }

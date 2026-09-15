@@ -7,10 +7,8 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -24,6 +22,8 @@ import org.bsdevelopment.servermaster.ui.window.WindowSurface;
 import org.bsdevelopment.servermaster.utils.BackendApiService;
 import org.bsdevelopment.servermaster.utils.BuildToolsArtifacts;
 import org.bsdevelopment.servermaster.utils.FX;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.material2.Material2MZ;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -52,6 +52,7 @@ public final class ServerInstallerDialog {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     private final Button installBtn;
+    private final Button refreshVersionsBtn;
     private final Label infoNote;
     private String selectedType;
     private List<BackendApiService.BuildInfo> currentBuilds = new ArrayList<>();
@@ -77,6 +78,16 @@ public final class ServerInstallerDialog {
 
         var version = blankCombo("Server Version");
         var build = blankCombo("Server Build");
+        HBox.setHgrow(version, Priority.ALWAYS);
+
+        refreshVersionsBtn = new Button();
+        refreshVersionsBtn.setGraphic(new FontIcon(Material2MZ.REFRESH));
+        refreshVersionsBtn.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.BUTTON_OUTLINED);
+        refreshVersionsBtn.setDisable(true);
+        refreshVersionsBtn.setOnAction(actionEvent -> reloadVersions(version));
+        FX.createTooltip(refreshVersionsBtn, "Reload the version list");
+
+        var versionRow = FX.inputGroup(version, refreshVersionsBtn);
 
         infoNote = new Label();
         infoNote.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
@@ -102,17 +113,27 @@ public final class ServerInstallerDialog {
             if (selected == null) {
                 selectedType = null;
                 resetSelection(version, build);
+                refreshVersionsBtn.setDisable(true);
                 updateInfoNote(null, null);
                 return;
             }
             onTypeSelected((String) selected.getUserData(), version, build);
         });
 
+        version.getEditor().textProperty().addListener((obs, previous, typed) -> {
+            if (!version.isEditable()) return;
+            installBtn.setDisable(typed == null || typed.isBlank());
+        });
+
+        version.getEditor().addEventFilter(MouseEvent.MOUSE_PRESSED, mouseEvent -> {
+            if (version.isEditable() && !version.isShowing()) version.show();
+        });
+
         version.setOnAction(actionEvent -> {
-            String versionVal = version.getValue();
+            String versionVal = resolveVersion(version);
             build.getItems().clear();
 
-            if (selectedType == null || versionVal == null) {
+            if (selectedType == null || versionVal == null || versionVal.isBlank()) {
                 installBtn.setDisable(true);
                 return;
             }
@@ -146,7 +167,7 @@ public final class ServerInstallerDialog {
 
             try {
                 if (SPIGOT_TYPE.equalsIgnoreCase(project)) {
-                    runBuildTools(version.getValue());
+                    runBuildTools(resolveVersion(version));
                 } else {
                     downloadJar(
                             SettingsService.get().getServerPath().resolve("instance").resolve(project),
@@ -166,7 +187,7 @@ public final class ServerInstallerDialog {
         var titleBox = new VBox(4, header, subtitle);
         titleBox.setAlignment(Pos.CENTER);
 
-        var card = new VBox(14, typeGrid, version, build, infoNote, new Separator(), installBtn);
+        var card = new VBox(14, typeGrid, versionRow, build, infoNote, new Separator(), installBtn);
         card.getStyleClass().add("status-card");
         card.setFillWidth(true);
 
@@ -219,23 +240,53 @@ public final class ServerInstallerDialog {
         selectedType = project;
         resetSelection(version, build);
 
+        version.setEditable(SPIGOT_TYPE.equalsIgnoreCase(project));
+        refreshVersionsBtn.setDisable(false);
+
+        loadVersions(version);
+        updateInfoNote(project, null);
+    }
+
+    private void reloadVersions(ComboBox<String> version) {
+        if (selectedType == null) return;
+
+        String previous = resolveVersion(version);
+        version.setValue(null);
+        loadVersions(version);
+
+        LogViewer.system("Reloaded " + displayName(selectedType) + " versions — "
+                + version.getItems().size() + " available.");
+
+        if (previous == null || previous.isBlank()) return;
+        if (version.getItems().contains(previous)) version.setValue(previous);
+        else if (version.isEditable()) version.getEditor().setText(previous);
+    }
+
+    private void loadVersions(ComboBox<String> version) {
         try {
-            if (SPIGOT_TYPE.equalsIgnoreCase(project)) {
-                version.getItems().addAll(API.fetchSpigotBuildToolsVersions());
+            if (SPIGOT_TYPE.equalsIgnoreCase(selectedType)) {
+                version.getItems().setAll(API.fetchSpigotBuildToolsVersions());
             } else {
-                version.getItems().addAll(API.fetchVersions(project));
+                version.getItems().setAll(API.fetchVersions(selectedType));
             }
             version.setDisable(false);
         } catch (Exception e) {
             LogViewer.system("Failed to load versions: " + e.getMessage());
         }
+    }
 
-        updateInfoNote(project, null);
+    private String resolveVersion(ComboBox<String> version) {
+        if (version.isEditable()) {
+            String typed = version.getEditor().getText();
+            if (typed != null && !typed.isBlank()) return typed.trim();
+        }
+        return version.getValue();
     }
 
     private void resetSelection(ComboBox<String> version, ComboBox<String> build) {
         version.getItems().clear();
         version.setValue(null);
+        version.getEditor().clear();
         version.setDisable(true);
         build.getItems().clear();
         build.setValue(null);
@@ -265,7 +316,8 @@ public final class ServerInstallerDialog {
 
         if (SPIGOT_TYPE.equalsIgnoreCase(type)) {
             StringBuilder note = new StringBuilder(
-                    "Spigot is compiled locally with BuildTools — this can take several minutes and needs internet access and Git. Output is logged to the console.");
+                    "Spigot is compiled locally with BuildTools — this can take several minutes and needs internet access and Git. Output is logged to the console."
+                            + "\nThe version box is editable, so you can type any BuildTools --rev target (a version, a build number, or \"latest\") that is not listed yet.");
             if (SettingsService.get().isMavenDeployReady()) {
                 note.append("\nThe compiled jar will also be deployed to ")
                         .append(SettingsService.get().getMavenRepoUrl())
@@ -567,10 +619,20 @@ public final class ServerInstallerDialog {
                 .GET()
                 .build();
 
-        HttpResponse<Path> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(targetJar));
+        Path download = targetJar.resolveSibling(targetJar.getFileName().toString() + ".download");
+
+        HttpResponse<Path> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(
+                download,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE));
+
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            Files.deleteIfExists(download);
             throw new IOException("Failed to download BuildTools.jar: HTTP " + resp.statusCode());
         }
+
+        Files.move(download, targetJar, StandardCopyOption.REPLACE_EXISTING);
     }
 
     private Optional<Path> findNewestSpigotJar(Path buildToolsDir) throws IOException {
