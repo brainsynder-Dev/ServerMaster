@@ -49,7 +49,9 @@ public final class ServerInstallerDialog {
 
     private final Stage stage;
     private final BackendApiService API = new BackendApiService();
-    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
 
     private final Button installBtn;
     private final Button refreshVersionsBtn;
